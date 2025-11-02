@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consignment Stock Manager - Local Storage</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+        /* FIX: Added .report-tab-button here to apply common styling */
+        .tab-button, .report-tab-button {
+            padding: 0.75rem 1.5rem;
+            cursor: pointer;
+            font-weight: 600;
+            border-radius: 0.5rem 0.5rem 0 0;
+            transition: all 0.2s;
+        }
+        .tab-active {
+            background-color: #ffffff;
+            color: #1d4ed8;
+            border-bottom: 2px solid #1d4ed8;
+        }
+        .tab-inactive {
+            background-color: #e5e7eb;
+            color: #4b5563;
+        }
+        .card {
+            background-color: white;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2 px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        /* Custom print styling */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            .printable-content, .printable-content * {
+                visibility: visible;
+            }
+            .printable-content {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 1rem;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8 card no-print">
+            <h1 class="text-3xl font-bold text-gray-800">Consignment Stock Manager</h1>
+            <p class="text-gray-600 mt-1">Record and manage consignment stock directly in your browser.</p>
+            <div id="user-info" class="text-sm mt-2 text-gray-500">Data is stored locally in your browser's storage.</div>
+        </header>
+
+        <!-- Tab Navigation -->
+        <div class="flex border-b border-gray-200 no-print">
+            <button class="tab-button tab-active" data-tab="stock-entry">1. Stock Entry</button>
+            <button class="tab-button tab-inactive" data-tab="sale-record">2. Record Sale</button>
+            <button class="tab-button tab-inactive" data-tab="reports">3. Reports & Print</button>
+        </div>
+
+        <!-- Main Content Area -->
+        <div id="content-container" class="mt-4">
+
+            <!-- 1. Stock Entry Tab -->
+            <div id="stock-entry" class="tab-content card">
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4">Stock Entry (New/Update)</h2>
+                <form id="stock-form" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Product Code -->
+                    <div>
+                        <label for="productCode" class="block text-sm font-medium text-gray-700">Product Code</label>
+                        <input type="text" id="productCode" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500 uppercase">
+                    </div>
+                    <!-- Product Name -->
+                    <div>
+                        <label for="productName" class="block text-sm font-medium text-gray-700">Product Name</label>
+                        <input type="text" id="productName" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <!-- Product Group (NEW FIELD) -->
+                    <div>
+                        <label for="productGroup" class="block text-sm font-medium text-gray-700">Product Group</label>
+                        <input type="text" id="productGroup" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <!-- Quantity -->
+                    <div>
+                        <label for="quantity" class="block text-sm font-medium text-gray-700">Quantity</label>
+                        <input type="number" id="quantity" required min="1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <!-- Consignment Rate -->
+                    <div>
+                        <label for="consignmentRate" class="block text-sm font-medium text-gray-700">Consignment Rate (Supplier Rate)</label>
+                        <input type="number" id="consignmentRate" required min="0.01" step="0.01" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    
+                    <div class="md:col-span-3 mt-2">
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-150">
+                            Add/Update Stock
+                        </button>
+                    </div>
+                </form>
+
+                <h3 class="text-xl font-semibold text-gray-700 mt-8 mb-3">Current Stock List</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Group</th> <!-- NEW HEADER -->
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-list" class="bg-white divide-y divide-gray-200">
+                            <!-- Inventory items will be inserted here -->
+                            <tr><td colspan="5" class="text-center py-4 text-gray-500">Loading stock...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+
+            <!-- 2. Sale Record Tab -->
+            <div id="sale-record" class="tab-content card hidden">
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4">Record Sale</h2>
+                <form id="sale-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Product Selector -->
+                    <div>
+                        <label for="saleProductCode" class="block text-sm font-medium text-gray-700">Select Product</label>
+                        <select id="saleProductCode" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                            <option value="">-- Select Item --</option>
+                        </select>
+                        <div id="selectedProductInfo" class="text-xs mt-1 text-gray-500"></div>
+                    </div>
+                    <!-- Quantity Sold -->
+                    <div>
+                        <label for="quantitySold" class="block text-sm font-medium text-gray-700">Quantity Sold</label>
+                        <input type="number" id="quantitySold" required min="1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <!-- Selling Price -->
+                    <div>
+                        <label for="sellingPrice" class="block text-sm font-medium text-gray-700">Selling Price (Your Sale Price)</label>
+                        <input type="number" id="sellingPrice" required min="0.01" step="0.01" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div class="md:col-span-2 mt-2">
+                        <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-150">
+                            Record Sale
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 3. Reports Tab -->
+            <div id="reports" class="tab-content card hidden">
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4 no-print">Reports (Date-wise Filtering)</h2>
+
+                <!-- Report Controls (No Print) -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 no-print">
+                    <div>
+                        <label for="startDate" class="block text-sm font-medium text-gray-700">Start Date</label>
+                        <input type="date" id="startDate" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                    </div>
+                    <div>
+                        <label for="endDate" class="block text-sm font-medium text-gray-700">End Date</label>
+                        <input type="date" id="endDate" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                    </div>
+                    <div class="flex items-end">
+                        <button id="filterSalesBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-150">
+                            Filter Sales History
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Report Tabs -->
+                <div class="flex border-b border-gray-200 mb-4 no-print">
+                    <!-- FIX: Using correct class selector for report tabs -->
+                    <button class="report-tab-button tab-active text-sm" data-report-tab="remaining-stock">Remaining Stock</button>
+                    <button class="report-tab-button tab-inactive text-sm" data-report-tab="filtered-sales">Filtered Sales List</button>
+                </div>
+
+                <!-- Printable Content Area -->
+                <div id="printable-content" class="printable-content mt-4">
+
+                    <!-- Remaining Stock Report -->
+                    <div id="remaining-stock-report" class="report-content">
+                        <h3 class="text-xl font-bold mb-3 text-gray-800">Remaining Stock (Current Inventory)</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200 border border-gray-300">
+                                <thead class="bg-gray-100">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">#</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Code</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Product Name</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Group</th> <!-- NEW HEADER -->
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Qty (Remaining)</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Rate (Supplier)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="remaining-stock-table" class="bg-white divide-y divide-gray-200">
+                                    <!-- Data populated from inventoryData -->
+                                </tbody>
+                                <tfoot>
+                                    <!-- Row 1: Total Quantity -->
+                                    <tr class="bg-gray-50 font-semibold text-gray-700">
+                                        <td colspan="4" class="px-3 py-2 text-right">Total Remaining Quantity:</td>
+                                        <td id="remaining-stock-total-qty" class="px-3 py-2">0</td>
+                                        <td></td> <!-- Correctly leaves the rate column empty -->
+                                    </tr>
+                                    <!-- Row 2: Total Value (NEW) -->
+                                    <tr class="bg-gray-50 font-semibold text-gray-700">
+                                        <td colspan="5" class="px-3 py-2 text-right">Total Stock Value (Consignment Rate):</td>
+                                        <td id="remaining-stock-total-value" class="px-3 py-2">0.00</td> <!-- Value goes in the last column -->
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Filtered Sales Report -->
+                    <div id="filtered-sales-report" class="report-content hidden">
+                        <h3 class="text-xl font-bold mb-3 text-gray-800">Sales Record (Filtered)</h3>
+                        <p id="sales-filter-dates" class="text-sm mb-3"></p>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200 border border-gray-300">
+                                <thead class="bg-gray-100">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Date</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Code</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Product Name</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Qty Sold</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider border-r">Rate (Supplier)</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Amount (Supplier Total)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sales-list-table" class="bg-white divide-y divide-gray-200">
+                                    <tr><td colspan="6" class="text-center py-4 text-gray-500">Filter dates and click "Filter Sales History" to view data.</td></tr>
+                                </tbody>
+                                <tfoot>
+                                    <tr class="bg-gray-50 font-semibold text-gray-700"><td colspan="4" class="px-3 py-2 text-right">Total Quantity Sold:</td><td id="sales-total-qty" class="px-3 py-2">0</td><td id="sales-total-amount" class="px-3 py-2">0.00</td></tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="printReportBtn" class="mt-6 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-150 no-print">
+                    Print Current Report
+                </button>
+            </div>
+
+            <!-- Global Message Box (Used instead of alert()) -->
+            <div id="message-box" class="fixed bottom-4 right-4 p-3 rounded-lg shadow-lg text-white font-medium hidden no-print"></div>
+
+        </div>
+    </div>
+
+    <script>
+        // Global variables for local data storage
+        // Each item now includes 'productGroup'
+        let inventoryData = {}; // Stores products by productCode { code: {name, group, qty, rate}, ... }
+        let salesData = []; // Stores sales transactions [{saleDetails}, ...]
+
+        // Local Storage Keys
+        const INVENTORY_KEY = 'consignment_inventory_data';
+        const SALES_KEY = 'consignment_sales_data';
+
+        // --- Utility Functions ---
+
+        /** Shows a temporary success or error message. */
+        function showMessage(message, type = 'success') {
+            const messageBox = document.getElementById('message-box');
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden', 'bg-red-500', 'bg-green-500');
+            messageBox.classList.add(type === 'success' ? 'bg-green-500' : 'bg-red-500');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        /** Formats date object to a readable date string. */
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        // --- Local Storage Management ---
+
+        /** Loads data from Local Storage into global variables. */
+        function loadDataFromStorage() {
+            try {
+                const storedInventory = localStorage.getItem(INVENTORY_KEY);
+                const storedSales = localStorage.getItem(SALES_KEY);
+                
+                inventoryData = storedInventory ? JSON.parse(storedInventory) : {};
+                salesData = storedSales ? JSON.parse(storedSales) : [];
+                
+                // Sales dates are stored as ISO strings, ensure they are sortable.
+                salesData.sort((a, b) => new Date(b.saleDate) - new Date(a.saleDate));
+
+            } catch (error) {
+                console.error("Error loading from Local Storage:", error);
+                showMessage("Error loading data from storage. Data may be corrupt.", 'error');
+            }
+        }
+
+        /** Saves global variables back to Local Storage. */
+        function saveDataToStorage() {
+            try {
+                localStorage.setItem(INVENTORY_KEY, JSON.stringify(inventoryData));
+                localStorage.setItem(SALES_KEY, JSON.stringify(salesData));
+                console.log("Data saved successfully to Local Storage.");
+            } catch (error) {
+                console.error("Error saving to Local Storage:", error);
+                showMessage("Error saving data to storage. Please check browser permissions.", 'error');
+            }
+        }
+
+        // --- Tab Logic ---
+
+        function changeTab(tabName) {
+            const targetContent = document.getElementById(tabName);
+            
+            if (!targetContent) {
+                 console.error(`ChangeTab: Target element ID '${tabName}' not found.`);
+                 return;
+            }
+
+            // Hide all content tabs
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            
+            // Show the selected content tab
+            targetContent.classList.remove('hidden');
+
+            // Update button styles
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.classList.remove('tab-active');
+                button.classList.add('tab-inactive');
+                if (button.getAttribute('data-tab') === tabName) {
+                    button.classList.add('tab-active');
+                    button.classList.remove('tab-inactive');
+                }
+            });
+        }
+
+        function changeReportTab(reportTabId) {
+            document.querySelectorAll('.report-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById(reportTabId).classList.remove('hidden');
+
+            // FIX: Using the correct class selector for report tabs
+            document.querySelectorAll('.report-tab-button').forEach(button => {
+                button.classList.remove('tab-active');
+                button.classList.add('tab-inactive');
+                if (button.getAttribute('data-report-tab') === reportTabId.replace('-report', '')) {
+                    button.classList.add('tab-active');
+                    button.classList.remove('tab-inactive');
+                }
+            });
+        }
+
+        // --- Stock Entry (Inventory) Logic ---
+
+        function handleStockSubmission(e) {
+            e.preventDefault();
+            const form = e.target;
+            const productCode = form.productCode.value.trim().toUpperCase();
+            const productName = form.productName.value.trim();
+            const productGroup = form.productGroup.value.trim(); // NEW: Get Product Group
+            const quantity = parseInt(form.quantity.value, 10);
+            const consignmentRate = parseFloat(form.consignmentRate.value);
+
+            // Updated validation to check for Product Group
+            if (!productCode || !productName || !productGroup || isNaN(quantity) || quantity <= 0 || isNaN(consignmentRate) || consignmentRate <= 0) {
+                showMessage("Please fill all fields correctly, including Product Group.", 'error');
+                return;
+            }
+
+            if (inventoryData[productCode]) {
+                // Update existing stock
+                inventoryData[productCode].productName = productName;
+                inventoryData[productCode].productGroup = productGroup; // NEW: Update Group
+                inventoryData[productCode].consignmentRate = consignmentRate;
+                inventoryData[productCode].quantity += quantity;
+                inventoryData[productCode].updatedAt = new Date().toISOString();
+                showMessage(`Stock updated: ${productName} (+${quantity})`, 'success');
+            } else {
+                // Add new product
+                inventoryData[productCode] = {
+                    productCode: productCode,
+                    productName: productName,
+                    productGroup: productGroup, // NEW: Add Group
+                    consignmentRate: consignmentRate,
+                    quantity: quantity,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                showMessage(`New product added: ${productName} (${productGroup})`, 'success');
+            }
+
+            saveDataToStorage();
+            renderInventoryList();
+            form.reset();
+        }
+
+        /** Renders the Inventory list and populates the sale selector. */
+        function renderInventoryList() {
+            const listBody = document.getElementById('inventory-list');
+            const saleSelector = document.getElementById('saleProductCode');
+            const remainingStockBody = document.getElementById('remaining-stock-table');
+            
+            listBody.innerHTML = '';
+            saleSelector.innerHTML = '<option value="">-- Select Item --</option>';
+            remainingStockBody.innerHTML = '';
+            
+            let totalRemainingQty = 0;
+            let totalStockValue = 0; // NEW: Initialize total stock value
+            let reportRowIndex = 1;
+
+            // Sort by Product Code
+            const sortedInventory = Object.values(inventoryData).sort((a, b) => a.productCode.localeCompare(b.productCode));
+
+            sortedInventory.forEach(data => {
+                const productCode = data.productCode;
+                
+                totalRemainingQty += data.quantity;
+                totalStockValue += data.quantity * data.consignmentRate; // NEW: Calculate and add item stock value
+
+                // 1. Update Stock Entry List (for quick check)
+                // Added new column for Group
+                listBody.innerHTML += `
+                    <tr class="${data.quantity < 5 ? 'bg-yellow-50' : ''}">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${productCode}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.productName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.productGroup || '-'}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.quantity}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${data.consignmentRate.toFixed(2)}</td>
+                    </tr>
+                `;
+                
+                // 2. Update Sale Selector (only show items with stock)
+                if (data.quantity > 0) {
+                    saleSelector.innerHTML += `
+                        <option value="${productCode}">${productCode} - ${data.productName} (${data.productGroup || 'N/A'}) (Stock: ${data.quantity})</option>
+                    `;
+                }
+
+                // 3. Update Remaining Stock Report Table
+                // Added new column for Group
+                remainingStockBody.innerHTML += `
+                    <tr>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${reportRowIndex++}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${productCode}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${data.productName}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${data.productGroup || '-'}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${data.quantity}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700">${data.consignmentRate.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('remaining-stock-total-qty').textContent = totalRemainingQty;
+            document.getElementById('remaining-stock-total-value').textContent = totalStockValue.toFixed(2); // NEW: Update total stock value display
+            
+            if (sortedInventory.length === 0) {
+                listBody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-gray-500">No stock found. Please add new items.</td></tr>';
+                remainingStockBody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-gray-500">No remaining stock.</td></tr>';
+            }
+        }
+
+
+        // --- Sale Logic ---
+
+        function updateSelectedProductInfo() {
+            const code = document.getElementById('saleProductCode').value;
+            const infoDiv = document.getElementById('selectedProductInfo');
+            const qtyInput = document.getElementById('quantitySold');
+            
+            if (code && inventoryData[code]) {
+                const item = inventoryData[code];
+                infoDiv.textContent = `Rate (Supplier): ${item.consignmentRate.toFixed(2)} | Group: ${item.productGroup || 'N/A'} | Current Stock: ${item.quantity}`;
+                qtyInput.max = item.quantity;
+            } else {
+                infoDiv.textContent = '';
+                qtyInput.max = 9999; // Reset max
+            }
+        }
+
+        function handleSaleSubmission(e) {
+            e.preventDefault();
+            const form = e.target;
+            const productCode = form.saleProductCode.value;
+            const quantitySold = parseInt(form.quantitySold.value, 10);
+            const sellingPrice = parseFloat(form.sellingPrice.value);
+
+            const item = inventoryData[productCode];
+
+            if (!item) {
+                showMessage("Please select a valid product.", 'error');
+                return;
+            }
+            if (isNaN(quantitySold) || quantitySold <= 0 || quantitySold > item.quantity) {
+                showMessage(`Quantity sold must be between 1 and ${item.quantity}.`, 'error');
+                return;
+            }
+            if (isNaN(sellingPrice) || sellingPrice <= 0) {
+                 showMessage("Selling Price must be valid.", 'error');
+                return;
+            }
+
+            // 1. Update Inventory (Decrement Stock)
+            inventoryData[productCode].quantity -= quantitySold;
+            inventoryData[productCode].updatedAt = new Date().toISOString();
+
+            // 2. Record Sale Transaction
+            const totalConsignmentAmount = quantitySold * item.consignmentRate;
+            
+            const newSale = {
+                id: Date.now(), // Simple unique ID
+                productCode: productCode,
+                productName: item.productName,
+                quantitySold: quantitySold,
+                consignmentRate: item.consignmentRate,
+                sellingPrice: sellingPrice,
+                saleAmount: totalConsignmentAmount, // Amount owed to the friend for this sale
+                saleDate: new Date().toISOString(),
+            };
+
+            salesData.push(newSale);
+            salesData.sort((a, b) => new Date(b.saleDate) - new Date(a.saleDate)); // Sort by date desc
+
+            saveDataToStorage();
+            renderInventoryList();
+            
+            // Call filterSalesHistory to ensure the sales report is updated immediately after a sale
+            filterSalesHistory(); 
+            
+            showMessage(`Sale recorded: ${quantitySold} x ${item.productName}`, 'success');
+            
+            form.reset();
+            updateSelectedProductInfo(); // Clear info box
+        }
+
+        // --- Reports Logic ---
+
+        /** Sets the default dates for the report filter (Last 30 days) */
+        function setupInitialDates() {
+            const endDateInput = document.getElementById('endDate');
+            const startDateInput = document.getElementById('startDate');
+
+            const today = new Date();
+            const oneMonthAgo = new Date();
+            oneMonthAgo.setDate(today.getDate() - 30);
+
+            const format = (date) => date.toISOString().split('T')[0];
+
+            endDateInput.value = format(today);
+            startDateInput.value = format(oneMonthAgo);
+            
+            // Automatically run the first filter
+            filterSalesHistory();
+        }
+
+        function filterSalesHistory() {
+            const startDateStr = document.getElementById('startDate').value;
+            const endDateStr = document.getElementById('endDate').value;
+            const salesTableBody = document.getElementById('sales-list-table');
+            const filterDatesText = document.getElementById('sales-filter-dates');
+            
+            salesTableBody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-gray-500">Loading sales data...</td></tr>';
+            filterDatesText.textContent = `Date Range: ${startDateStr} to ${endDateStr}`;
+
+            if (!startDateStr || !endDateStr) {
+                showMessage("Please select both Start Date and End Date.", 'error');
+                return;
+            }
+
+            // Convert date strings to Date objects for comparison
+            // Use the start of the day for the start date and the end of the day for the end date.
+            const startDate = new Date(startDateStr);
+            startDate.setHours(0, 0, 0, 0);
+
+            const endDate = new Date(endDateStr);
+            endDate.setHours(23, 59, 59, 999);
+            
+            const filteredSales = salesData.filter(sale => {
+                const saleDate = new Date(sale.saleDate);
+                return saleDate >= startDate && saleDate <= endDate;
+            });
+
+            salesTableBody.innerHTML = '';
+            
+            let totalAmount = 0;
+            let totalQty = 0;
+
+            filteredSales.forEach(data => {
+                totalAmount += data.saleAmount;
+                totalQty += data.quantitySold;
+
+                salesTableBody.innerHTML += `
+                    <tr>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${formatDate(data.saleDate)}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${data.productCode}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${data.productName}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${data.quantitySold}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700 border-r">${data.consignmentRate.toFixed(2)}</td>
+                        <td class="px-3 py-2 text-sm text-gray-700">${data.saleAmount.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('sales-total-qty').textContent = totalQty;
+            document.getElementById('sales-total-amount').textContent = totalAmount.toFixed(2);
+
+            if (filteredSales.length === 0) {
+                salesTableBody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-gray-500">No sales recorded in this date range.</td></tr>';
+            }
+            
+            // Switch to the sales report tab automatically
+            changeReportTab('filtered-sales-report');
+        }
+
+        // --- Print Functionality ---
+
+        function printReport() {
+            // Get the ID of the currently visible report content area
+            let activeReportId;
+            document.querySelectorAll('.report-content').forEach(content => {
+                if (!content.classList.contains('hidden')) {
+                    activeReportId = content.id;
+                }
+            });
+
+            if (activeReportId === 'remaining-stock-report') {
+                // Set the Title for print
+                document.title = `Remaining Stock Report - ${new Date().toLocaleDateString()}`;
+            } else if (activeReportId === 'filtered-sales-report') {
+                const dates = document.getElementById('sales-filter-dates').textContent;
+                document.title = `Sales Report - ${dates}`;
+            }
+            
+            window.print();
+            
+            // Reset document title after printing is finished (optional, but clean)
+            setTimeout(() => {
+                document.title = 'Consignment Stock Manager - Local Storage';
+            }, 100);
+        }
+        
+        // --- Initialization ---
+
+        function initApp() {
+            // 1. Load data from local storage
+            loadDataFromStorage();
+
+            // 2. Render initial data
+            renderInventoryList();
+            
+            // 3. Setup initial dates for the report filter and run the first filter
+            setupInitialDates();
+
+            // 4. Setup Event Listeners
+            
+            // Main Tab Switching 
+            // This targets only the main tab buttons that have the data-tab attribute, which is correct.
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.addEventListener('click', () => changeTab(button.getAttribute('data-tab')));
+            });
+
+            // Report Tab Switching 
+            // This correctly targets the report tab buttons using their specific data attribute.
+            document.querySelectorAll('[data-report-tab]').forEach(button => {
+                button.addEventListener('click', () => changeReportTab(button.getAttribute('data-report-tab') + '-report'));
+            });
+
+            // Forms
+            document.getElementById('stock-form').addEventListener('submit', handleStockSubmission);
+            document.getElementById('sale-form').addEventListener('submit', handleSaleSubmission);
+            
+            // Sale Product Selector Change
+            document.getElementById('saleProductCode').addEventListener('change', updateSelectedProductInfo);
+            
+            // Report Filter and Print
+            document.getElementById('filterSalesBtn').addEventListener('click', filterSalesHistory);
+            document.getElementById('printReportBtn').addEventListener('click', printReport);
+        }
+
+        // Start the application when the window loads
+        window.onload = initApp;
+    </script>
+</body>
+</html>
